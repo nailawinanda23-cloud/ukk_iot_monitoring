@@ -1,0 +1,815 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>IoT Terminal — Kelompok 6</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/paho-mqtt/1.1.0/paho-mqtt.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg:        #f0f4ff;
+  --bg2:       #e8eeff;
+  --surface:   #ffffff;
+  --surface2:  #f7f9ff;
+  --border:    rgba(99,102,241,0.12);
+  --border2:   rgba(99,102,241,0.2);
+
+  --teal:      #0d9488;
+  --teal-lt:   #e6faf8;
+  --sky:       #0284c7;
+  --sky-lt:    #f0f9ff;
+  --lav:       #8b5cf6;
+  --lav-lt:    #f3f0ff;
+  --green:     #059669;
+  --green-lt:  #ecfdf5;
+  --amber:     #d97706;
+  --amber-lt:  #fffbeb;
+  --rose:      #e11d48;
+  --rose-lt:   #fff1f2;
+
+  --text:      #1e2a3a;
+  --text2:     #4b5775;
+  --muted:     #8896b0;
+  --dim:       #c5cde0;
+
+  --mono: 'DM Mono', monospace;
+  --sans: 'Plus Jakarta Sans', sans-serif;
+  --r:    16px;
+  --shadow:    0 1px 4px rgba(30,42,58,0.06), 0 4px 16px rgba(30,42,58,0.05);
+  --shadow-md: 0 2px 8px rgba(30,42,58,0.08), 0 8px 32px rgba(30,42,58,0.07);
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--sans);
+  min-height: 100vh;
+  font-size: 14px;
+  line-height: 1.6;
+  overflow-x: hidden;
+}
+body::before {
+  content: '';
+  position: fixed; inset: 0; pointer-events: none; z-index: 0;
+  background:
+    radial-gradient(ellipse 65% 50% at 5% 10%,  rgba(13,148,136,0.08) 0%, transparent 55%),
+    radial-gradient(ellipse 55% 45% at 95% 85%,  rgba(139,92,246,0.07) 0%, transparent 55%),
+    radial-gradient(ellipse 50% 40% at 55% 48%,  rgba(249,115,22,0.04) 0%, transparent 60%);
+}
+
+/* ── LOGIN ── */
+#view-login { position: relative; z-index: 1; display: flex; flex-direction: column; min-height: 100vh; }
+#view-login.hidden { display: none; }
+#view-login.fade-out { opacity: 0; transform: translateY(-8px); pointer-events: none; transition: all .32s ease; }
+
+.login-nav {
+  position: sticky; top: 0; z-index: 10; height: 58px; padding: 0 28px;
+  display: flex; align-items: center; justify-content: space-between;
+  background: rgba(240,244,255,0.9); backdrop-filter: blur(14px);
+  border-bottom: 1px solid var(--border2);
+}
+.nav-logo { display: flex; align-items: center; gap: 9px; }
+.nav-logo-orb {
+  width: 30px; height: 30px; border-radius: 9px;
+  background: linear-gradient(135deg, #0d9488, #0891b2);
+  display: flex; align-items: center; justify-content: center;
+  box-shadow: 0 2px 8px rgba(13,148,136,0.28);
+}
+.nav-logo-text { font-weight: 800; font-size: .9rem; color: var(--text); letter-spacing: -.3px; }
+.nav-logo-text span { color: var(--teal); }
+.nav-ready {
+  display: flex; align-items: center; gap: 6px;
+  font-family: var(--mono); font-size: .57rem; letter-spacing: 2px;
+  padding: 5px 13px; border-radius: 30px;
+  background: var(--green-lt); border: 1px solid rgba(5,150,105,.2); color: var(--green);
+}
+.nav-ready .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--green); animation: ping 2s infinite; flex-shrink: 0; }
+
+.login-body { flex: 1; display: flex; align-items: center; justify-content: center; padding: 40px 20px; }
+.login-inner { width: 100%; max-width: 440px; display: flex; flex-direction: column; gap: 14px; }
+
+.hero-card {
+  background: var(--surface); border-radius: 24px;
+  border: 1px solid var(--border2); box-shadow: var(--shadow-md);
+  padding: 36px 28px 28px; text-align: center; position: relative; overflow: hidden;
+}
+.hero-card::before {
+  content: ''; position: absolute; top: 0; left: 0; right: 0; height: 4px;
+  background: linear-gradient(90deg, var(--teal), #0891b2, var(--lav));
+}
+.hero-orb {
+  width: 68px; height: 68px; border-radius: 20px; margin: 0 auto 20px;
+  background: linear-gradient(135deg, var(--teal-lt), #e0f2fe);
+  border: 1px solid rgba(13,148,136,0.18);
+  display: flex; align-items: center; justify-content: center;
+  box-shadow: 0 4px 20px rgba(13,148,136,0.14);
+}
+.hero-title { font-weight: 800; font-size: 1.7rem; color: var(--text); letter-spacing: -.6px; margin-bottom: 6px; }
+.hero-title span { color: var(--teal); }
+.hero-sub { font-family: var(--mono); font-size: .57rem; letter-spacing: 2.5px; color: var(--muted); }
+.hero-chips { display: flex; justify-content: center; gap: 7px; flex-wrap: wrap; margin-top: 16px; }
+.hero-chip {
+  font-family: var(--mono); font-size: .55rem; letter-spacing: 1.5px;
+  padding: 4px 12px; border-radius: 30px;
+  background: var(--surface2); border: 1px solid var(--border2); color: var(--muted);
+}
+
+.info-card {
+  background: var(--surface); border-radius: var(--r);
+  border: 1px solid var(--border2); box-shadow: var(--shadow); overflow: hidden;
+}
+.info-row {
+  display: flex; align-items: center; gap: 12px; padding: 11px 18px;
+  border-bottom: 1px solid var(--border);
+}
+.info-row:last-child { border-bottom: none; }
+.info-icon { font-size: 14px; width: 22px; text-align: center; flex-shrink: 0; }
+.info-label { font-family: var(--mono); font-size: .59rem; letter-spacing: 1px; color: var(--muted); min-width: 88px; flex-shrink: 0; }
+.info-val { font-size: .83rem; font-weight: 600; color: var(--text); }
+.kel-badge {
+  font-family: var(--mono); font-size: .6rem; letter-spacing: 2px;
+  padding: 3px 12px; border-radius: 6px;
+  background: var(--teal-lt); border: 1px solid rgba(13,148,136,.22); color: var(--teal);
+}
+
+.enter-btn {
+  width: 100%; padding: 15px;
+  background: linear-gradient(135deg, var(--teal) 0%, #0891b2 100%);
+  border: none; border-radius: 14px; color: #fff;
+  font-family: var(--sans); font-size: .87rem; font-weight: 700; letter-spacing: .3px;
+  cursor: pointer; transition: all .22s;
+  box-shadow: 0 4px 20px rgba(13,148,136,0.3);
+  display: flex; align-items: center; justify-content: center; gap: 9px;
+}
+.enter-btn:hover { transform: translateY(-2px); box-shadow: 0 8px 32px rgba(13,148,136,0.38); }
+.enter-btn:active { transform: scale(.99); }
+
+.login-footer { font-family: var(--mono); font-size: .53rem; letter-spacing: 2px; text-align: center; color: var(--dim); }
+
+/* ── DASHBOARD ── */
+#view-dashboard { position: relative; z-index: 1; }
+#view-dashboard.hidden { display: none; }
+@keyframes dashIn { from{opacity:0;transform:translateY(10px)} to{opacity:1;transform:translateY(0)} }
+#view-dashboard.fade-in { animation: dashIn .38s ease forwards; }
+
+.nav {
+  position: sticky; top: 0; z-index: 10; height: 58px; padding: 0 24px;
+  display: flex; align-items: center; justify-content: space-between;
+  background: rgba(240,244,255,0.92); backdrop-filter: blur(14px);
+  border-bottom: 1px solid var(--border2); box-shadow: 0 1px 0 var(--border);
+}
+.nav-brand { display: flex; align-items: center; gap: 9px; }
+.nav-brand-orb {
+  width: 28px; height: 28px; border-radius: 8px; flex-shrink: 0;
+  background: linear-gradient(135deg, #0d9488, #0891b2);
+  display: flex; align-items: center; justify-content: center;
+  box-shadow: 0 2px 8px rgba(13,148,136,0.25);
+}
+.nav-brand-text { font-weight: 800; font-size: .88rem; color: var(--text); letter-spacing: -.3px; }
+.nav-brand-text span { color: var(--teal); }
+.nav-right { display: flex; align-items: center; gap: 8px; }
+
+.btn-back {
+  display: flex; align-items: center; gap: 5px;
+  font-family: var(--mono); font-size: .56rem; letter-spacing: 1.5px;
+  padding: 5px 12px; border-radius: 8px; cursor: pointer;
+  background: var(--surface); border: 1px solid var(--border2); color: var(--text2);
+  transition: all .18s; box-shadow: var(--shadow);
+}
+.btn-back:hover { border-color: rgba(13,148,136,.3); color: var(--teal); background: var(--teal-lt); }
+
+#badge {
+  display: flex; align-items: center; gap: 7px;
+  font-family: var(--mono); font-size: .57rem; letter-spacing: 1.8px;
+  padding: 5px 13px; border-radius: 8px; white-space: nowrap;
+  background: var(--surface); border: 1px solid var(--border2); color: var(--muted);
+  transition: all .3s; box-shadow: var(--shadow);
+}
+#badge.connected  { background: var(--green-lt);  border-color: rgba(5,150,105,.25);  color: var(--green); }
+#badge.error      { background: var(--rose-lt);   border-color: rgba(225,29,72,.2);   color: var(--rose); }
+#badge.connecting { background: var(--amber-lt);  border-color: rgba(217,119,6,.25);  color: var(--amber); }
+#dot { width: 6px; height: 6px; border-radius: 50%; background: var(--dim); flex-shrink: 0; transition: all .3s; }
+#badge.connected  #dot { background: var(--green); animation: ping 1.8s infinite; }
+#badge.error      #dot { background: var(--rose); }
+#badge.connecting #dot { background: var(--amber); animation: ping .6s infinite; }
+@keyframes ping { 0%,100%{opacity:1}50%{opacity:.2} }
+
+.container { max-width: 960px; margin: 0 auto; padding: 22px 18px 60px; display: flex; flex-direction: column; gap: 13px; }
+
+.card {
+  background: var(--surface); border-radius: var(--r);
+  border: 1px solid var(--border2); box-shadow: var(--shadow);
+  padding: 18px 20px; transition: box-shadow .2s, border-color .2s;
+}
+.card:hover { box-shadow: var(--shadow-md); border-color: rgba(13,148,136,.2); }
+
+.clabel {
+  font-family: var(--mono); font-size: .56rem; letter-spacing: 2.5px;
+  text-transform: uppercase; color: var(--muted); margin-bottom: 13px;
+  display: flex; align-items: center; gap: 7px;
+}
+.clabel::before {
+  content: ''; display: inline-block; width: 3px; height: 14px; border-radius: 3px;
+  background: linear-gradient(180deg, var(--teal), var(--lav)); flex-shrink: 0;
+}
+
+.g2 { display: grid; grid-template-columns: 1fr 1fr; gap: 13px; }
+.g3 { display: grid; grid-template-columns: repeat(3,1fr); gap: 13px; }
+.g4 { display: grid; grid-template-columns: repeat(4,1fr); gap: 13px; }
+
+/* Status */
+.status-wrap { display: flex; align-items: center; gap: 14px; }
+.status-ring {
+  width: 46px; height: 46px; border-radius: 14px; flex-shrink: 0;
+  background: var(--surface2); border: 1.5px solid var(--border2);
+  display: flex; align-items: center; justify-content: center; transition: all .4s;
+}
+.status-ring.on { background: var(--green-lt); border-color: rgba(5,150,105,.3); box-shadow: 0 0 0 5px rgba(5,150,105,.07); }
+#sval { font-weight: 800; font-size: 1.3rem; color: var(--dim); letter-spacing: -.5px; transition: color .3s; }
+#sval.on { color: var(--green); }
+#snote { font-size: .67rem; color: var(--muted); margin-top: 3px; }
+
+/* LDR */
+.ldr-row { display: flex; align-items: center; gap: 12px; }
+.ldr-box {
+  width: 46px; height: 46px; border-radius: 14px; flex-shrink: 0;
+  background: var(--surface2); border: 1.5px solid var(--border2);
+  display: flex; align-items: center; justify-content: center; font-size: 20px; transition: all .3s;
+}
+.ldr-box.terang { background: var(--amber-lt); border-color: rgba(217,119,6,.22); }
+.ldr-box.gelap  { background: var(--sky-lt);   border-color: rgba(2,132,199,.2); }
+.ldr-pill {
+  font-family: var(--mono); font-size: .75rem; font-weight: 500; letter-spacing: 2px;
+  padding: 7px 18px; border-radius: 8px;
+  background: var(--surface2); border: 1.5px solid var(--border2); color: var(--muted); transition: all .3s;
+}
+.ldr-pill.terang { background: var(--amber-lt); border-color: rgba(217,119,6,.3); color: var(--amber); }
+.ldr-pill.gelap  { background: var(--sky-lt);   border-color: rgba(2,132,199,.3); color: var(--sky); }
+
+/* Sensor */
+.sensor-row { display: flex; align-items: baseline; gap: 4px; margin-bottom: 10px; }
+.snum  { font-weight: 800; font-size: 2.8rem; color: var(--teal); line-height: 1; letter-spacing: -1.5px; }
+.snum.hum { color: var(--sky); }
+.sunit { font-size: .9rem; color: var(--muted); padding-bottom: 4px; }
+.sbar  { height: 6px; background: var(--surface2); border-radius: 6px; overflow: hidden; margin-bottom: 7px; border: 1px solid var(--border); }
+.sfill { height: 100%; border-radius: 6px; width: 0%; background: linear-gradient(90deg, var(--teal), #0891b2); transition: width .5s ease; }
+.sfill.hum { background: linear-gradient(90deg, #0891b2, #38bdf8); }
+.shint { font-family: var(--mono); font-size: .57rem; color: var(--dim); }
+
+/* Mode */
+.mode-area { display: flex; align-items: center; gap: 12px; }
+#mode-badge {
+  display: inline-flex; align-items: center; gap: 7px;
+  font-family: var(--mono); font-size: .59rem; letter-spacing: 1.8px;
+  padding: 6px 14px; border-radius: 8px;
+  background: var(--surface); border: 1.5px solid var(--border2); color: var(--muted);
+  transition: all .3s; box-shadow: var(--shadow);
+}
+#mode-badge.auto   { background: var(--green-lt); border-color: rgba(5,150,105,.25);  color: var(--green); }
+#mode-badge.manual { background: var(--amber-lt); border-color: rgba(217,119,6,.3);   color: var(--amber); }
+#mode-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--dim); flex-shrink: 0; transition: all .3s; }
+#mode-badge.auto   #mode-dot { background: var(--green); }
+#mode-badge.manual #mode-dot { background: var(--amber); animation: ping .9s infinite; }
+#mode-hint { font-family: var(--mono); font-size: .58rem; color: var(--muted); }
+
+/* LED */
+.led-card { display: flex; align-items: center; gap: 12px; }
+.lorb {
+  width: 32px; height: 32px; border-radius: 50%; flex-shrink: 0;
+  background: var(--surface2); border: 2px solid var(--dim); transition: all .3s;
+}
+.lorb.green  { background: #d1fae5; border-color: #6ee7b7; box-shadow: 0 0 12px rgba(5,150,105,.2); }
+.lorb.yellow { background: #fef3c7; border-color: #fcd34d; box-shadow: 0 0 12px rgba(217,119,6,.2); }
+.lorb.red    { background: #ffe4e6; border-color: #fca5a5; box-shadow: 0 0 12px rgba(225,29,72,.2); }
+.lname  { font-size: .8rem; font-weight: 700; color: var(--text); }
+.lstate { font-size: .63rem; color: var(--muted); transition: color .3s; }
+.lstate.on { color: var(--green); }
+.lbadge {
+  font-family: var(--mono); font-size: .52rem; letter-spacing: 1px;
+  padding: 2px 8px; border-radius: 5px; display: inline-block; margin-top: 2px;
+  background: var(--surface2); border: 1px solid var(--border); color: var(--muted);
+}
+
+/* Stats */
+.stval  { font-weight: 800; font-size: 1.6rem; color: var(--teal); line-height: 1; letter-spacing: -.8px; }
+.stunit { font-family: var(--mono); font-size: .53rem; color: var(--muted); margin-top: 5px; letter-spacing: 2px; }
+
+/* Log */
+#log {
+  font-family: var(--mono); font-size: .62rem; height: 120px; overflow-y: auto;
+  background: var(--surface2); border-radius: 10px; padding: 11px 14px;
+  border: 1px solid var(--border2); display: flex; flex-direction: column; gap: 3px;
+}
+#log::-webkit-scrollbar { width: 3px; }
+#log::-webkit-scrollbar-thumb { background: var(--dim); border-radius: 3px; }
+.le { display: flex; gap: 8px; }
+.lt { color: var(--dim); flex-shrink: 0; }
+.lk { color: var(--teal); opacity: .8; flex-shrink: 0; font-weight: 500; }
+.lm { color: var(--muted); }
+.lm.on-txt { color: var(--green); }
+.lm.muted  { color: var(--dim); }
+
+/* Table */
+.tbl-toolbar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; flex-wrap: wrap; gap: 8px; }
+.tbl-actions { display: flex; gap: 7px; flex-wrap: wrap; align-items: center; }
+.tbtn {
+  font-family: var(--sans); font-size: .7rem; font-weight: 600;
+  padding: 5px 12px; border-radius: 7px; cursor: pointer; border: 1.5px solid; transition: all .15s;
+}
+.tbtn-del  { border-color: rgba(225,29,72,.25);  color: var(--rose);  background: var(--rose-lt); }
+.tbtn-del:hover  { background: #fecdd3; }
+.tbtn-del:disabled { opacity: .35; cursor: not-allowed; }
+.tbtn-csv  { border-color: rgba(5,150,105,.25);  color: var(--green); background: var(--green-lt); }
+.tbtn-csv:hover  { background: #a7f3d0; }
+.tbtn-clr  { border-color: var(--border2); color: var(--text2); background: var(--surface2); }
+.tbtn-clr:hover  { background: var(--bg2); }
+.sel-info  { font-family: var(--mono); font-size: .57rem; color: var(--muted); }
+
+.tbl-wrap { overflow: auto; max-height: 280px; border-radius: 10px; border: 1px solid var(--border2); }
+.tbl-wrap::-webkit-scrollbar { width: 3px; }
+.tbl-wrap::-webkit-scrollbar-thumb { background: var(--dim); border-radius: 3px; }
+table { width: 100%; border-collapse: collapse; font-family: var(--mono); font-size: .67rem; }
+thead { position: sticky; top: 0; z-index: 1; }
+thead tr { background: var(--surface2); }
+thead th {
+  padding: 9px 10px; text-align: left; font-size: .55rem; letter-spacing: 1.5px;
+  color: var(--teal); text-transform: uppercase; border-bottom: 1.5px solid var(--border2); font-weight: 500;
+}
+tbody tr { border-bottom: 1px solid var(--border); transition: background .1s; cursor: pointer; }
+tbody tr:last-child { border-bottom: none; }
+tbody tr:hover    { background: var(--teal-lt); }
+tbody tr.selected { background: rgba(13,148,136,.06) !important; }
+td { padding: 8px 10px; color: var(--text2); vertical-align: middle; }
+td.suhu-cell { color: var(--teal); font-weight: 600; }
+td.hum-cell  { color: var(--sky); font-weight: 500; }
+.bt { color: var(--amber); background: var(--amber-lt); border: 1px solid rgba(217,119,6,.2); border-radius: 5px; font-size: .56rem; padding: 2px 8px; display: inline-block; }
+.bg { color: var(--sky);   background: var(--sky-lt);   border: 1px solid rgba(2,132,199,.2);  border-radius: 5px; font-size: .56rem; padding: 2px 8px; display: inline-block; }
+.no-data { text-align: center; padding: 24px; color: var(--dim); font-size: .68rem; }
+input[type="checkbox"] { accent-color: var(--teal); cursor: pointer; }
+
+/* Connect button */
+#btn {
+  display: block; width: 100%; padding: 15px;
+  background: linear-gradient(135deg, var(--teal) 0%, #0891b2 100%);
+  border: none; color: #fff;
+  font-family: var(--sans); font-size: .9rem; font-weight: 700; letter-spacing: .3px;
+  border-radius: var(--r); cursor: pointer; transition: all .22s;
+  box-shadow: 0 4px 20px rgba(13,148,136,0.28);
+}
+#btn:hover { transform: translateY(-2px); box-shadow: 0 8px 32px rgba(13,148,136,0.38); }
+#btn:active { transform: scale(.99); }
+#btn.disc { background: var(--rose-lt); border: 1.5px solid rgba(225,29,72,.25); color: var(--rose); box-shadow: none; }
+#btn.disc:hover { background: #fecdd3; transform: none; box-shadow: none; }
+#btn:disabled { opacity: .45; cursor: not-allowed; transform: none; box-shadow: none; }
+
+/* Alert */
+.alert-box {
+  position: fixed; bottom: 22px; right: 22px; padding: 11px 18px; border-radius: 12px;
+  font-family: var(--mono); font-size: .67rem; z-index: 999; border: 1.5px solid;
+  animation: toastIn .3s ease; box-shadow: var(--shadow-md);
+}
+.alert-green  { background: var(--green-lt); border-color: rgba(5,150,105,.3);  color: var(--green); }
+.alert-yellow { background: var(--amber-lt); border-color: rgba(217,119,6,.3);  color: var(--amber); }
+.alert-red    { background: var(--rose-lt);  border-color: rgba(225,29,72,.25); color: var(--rose); }
+@keyframes toastIn { from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)} }
+
+@media (max-width: 620px) { .g2, .g3 { grid-template-columns: 1fr 1fr; } .g4 { grid-template-columns: 1fr 1fr; } .snum { font-size: 2.2rem; } }
+@media (max-width: 380px) { .g2, .g3 { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+
+<!-- ══════ LOGIN ══════ -->
+<div id="view-login">
+  <nav class="login-nav">
+    <div class="nav-logo">
+      <div class="nav-logo-orb">
+        <svg width="16" height="16" viewBox="0 0 20 20" fill="none">
+          <circle cx="10" cy="10" r="5" stroke="#fff" stroke-width="1.6"/>
+          <circle cx="10" cy="3.5" r="1.4" fill="#fff"/>
+          <circle cx="16.5" cy="13.5" r="1.4" fill="rgba(255,255,255,0.7)"/>
+          <circle cx="3.5"  cy="13.5" r="1.4" fill="rgba(255,255,255,0.7)"/>
+        </svg>
+      </div>
+      <div class="nav-logo-text">ESP32 <span>IoT</span> Terminal</div>
+    </div>
+    <div class="nav-ready"><span class="dot"></span>SISTEM SIAP</div>
+  </nav>
+
+  <div class="login-body">
+    <div class="login-inner">
+
+      <div class="hero-card">
+        <div class="hero-orb">
+          <svg width="30" height="30" viewBox="0 0 32 32" fill="none">
+            <path d="M16 4C9.37 4 4 9.37 4 16s5.37 12 12 12 12-5.37 12-12S22.63 4 16 4z" stroke="#0d9488" stroke-width="1.5" fill="none"/>
+            <circle cx="16" cy="16" r="4" fill="#0d9488" opacity=".4"/>
+            <circle cx="16" cy="16" r="2" fill="#0d9488"/>
+            <path d="M17 9l-5 7h4l-1 7 5-7h-4l1-7z" fill="#0891b2" opacity=".7"/>
+          </svg>
+        </div>
+        <div class="hero-title">IoT <span>Terminal</span></div>
+        <div class="hero-sub">Sensor Monitor · Real-Time MQTT</div>
+        <div class="hero-chips">
+          <span class="hero-chip">SUHU</span>
+          <span class="hero-chip">KELEMBAPAN</span>
+          <span class="hero-chip">PENCAHAYAAN</span>
+        </div>
+      </div>
+
+      <div class="info-card">
+        <div class="info-row"><span class="info-icon">👤</span><span class="info-label">Nama</span><span class="info-val">Naila Winanda Nurpratama</span></div>
+        <div class="info-row"><span class="info-icon">🎓</span><span class="info-label">Kelas</span><span class="info-val">XII SIJA B</span></div>
+        <div class="info-row"><span class="info-icon">👥</span><span class="info-label">Kelompok</span><span class="kel-badge">// KELOMPOK 6 //</span></div>
+        <div class="info-row"><span class="info-icon">📡</span><span class="info-label">Proyek</span><span class="info-val">IoT Sensor Monitor</span></div>
+        <div class="info-row"><span class="info-icon">🔌</span><span class="info-label">Broker</span><span class="info-val">HiveMQ Cloud</span></div>
+      </div>
+
+      <button class="enter-btn" onclick="goToDashboard()">
+        <svg width="15" height="15" viewBox="0 0 16 16" fill="none">
+          <path d="M3 8h10M9 4l4 4-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        MASUK KE DASHBOARD
+      </button>
+
+      <div class="login-footer">smk / iot / sensor &nbsp;·&nbsp; 2026</div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════ DASHBOARD ══════ -->
+<div id="view-dashboard" class="hidden">
+
+  <nav class="nav">
+    <div class="nav-brand">
+      <div class="nav-brand-orb">
+        <svg width="14" height="14" viewBox="0 0 20 20" fill="none">
+          <circle cx="10" cy="10" r="4" stroke="#fff" stroke-width="1.5"/>
+          <circle cx="10" cy="3"  r="1.3" fill="#fff"/>
+          <circle cx="17" cy="14" r="1.3" fill="rgba(255,255,255,.7)"/>
+          <circle cx="3"  cy="14" r="1.3" fill="rgba(255,255,255,.7)"/>
+        </svg>
+      </div>
+      <span class="nav-brand-text">ESP32 <span>IoT</span> Terminal</span>
+    </div>
+    <div class="nav-right">
+      <button class="btn-back" onclick="goToLogin()">
+        <svg width="12" height="12" viewBox="0 0 16 16" fill="none">
+          <path d="M13 8H3M7 4l-4 4 4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>KEMBALI
+      </button>
+      <div id="badge"><span id="dot"></span><span id="btext">DISCONNECTED</span></div>
+    </div>
+  </nav>
+
+  <div class="container">
+
+    <div class="g2">
+      <div class="card">
+        <div class="clabel">Status Sistem</div>
+        <div class="status-wrap">
+          <div class="status-ring" id="sring">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+              <path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z" fill="rgba(13,148,136,0.2)" stroke="#0d9488" stroke-width="1.5" stroke-linejoin="round"/>
+            </svg>
+          </div>
+          <div><div id="sval">STANDBY</div><div id="snote">Menunggu data dari ESP32...</div></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="clabel">Cahaya — LDR</div>
+        <div class="ldr-row">
+          <div class="ldr-box" id="lbox"><span id="lico">💡</span></div>
+          <div class="ldr-pill" id="lpill">MENUNGGU</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="g2">
+      <div class="card">
+        <div class="clabel">Suhu — DHT11</div>
+        <div class="sensor-row"><span id="sv" class="snum">--</span><span class="sunit">°C</span></div>
+        <div class="sbar"><div id="sb" class="sfill"></div></div>
+        <div class="shint">Range: 0 – 50 °C</div>
+      </div>
+      <div class="card">
+        <div class="clabel">Kelembapan — DHT11</div>
+        <div class="sensor-row"><span id="hv" class="snum hum">--</span><span class="sunit">%</span></div>
+        <div class="sbar"><div id="hb" class="sfill hum"></div></div>
+        <div class="shint">Range: 0 – 100%</div>
+      </div>
+    </div>
+
+    <div class="mode-area">
+      <div id="mode-badge"><span id="mode-dot"></span><span id="mode-text">MODE: —</span></div>
+      <span id="mode-hint">Menunggu data...</span>
+    </div>
+
+    <div class="g4">
+      <div class="card led-card"><div class="lorb" id="l1"></div><div><div class="lname">LED 1</div><div class="lstate" id="ls1">Padam</div><div class="lbadge" id="lb1">GPIO 2</div></div></div>
+      <div class="card led-card"><div class="lorb" id="l2"></div><div><div class="lname">LED 2</div><div class="lstate" id="ls2">Padam</div><div class="lbadge" id="lb2">GPIO 18</div></div></div>
+      <div class="card led-card"><div class="lorb" id="l3"></div><div><div class="lname">LED 3</div><div class="lstate" id="ls3">Padam</div><div class="lbadge" id="lb3">GPIO 19</div></div></div>
+      <div class="card led-card"><div class="lorb" id="l4"></div><div><div class="lname">LED 4</div><div class="lstate" id="ls4">Padam</div><div class="lbadge" id="lb4">GPIO 21</div></div></div>
+    </div>
+
+    <div class="g3">
+      <div class="card"><div class="clabel">Total Pesan</div><div class="stval" id="mc">0</div><div class="stunit">MESSAGES</div></div>
+      <div class="card"><div class="clabel">Uptime</div><div class="stval" id="up">00:00</div><div class="stunit">MM : SS</div></div>
+      <div class="card"><div class="clabel">Update Terakhir</div><div class="stval" id="lu" style="font-size:.9rem;padding-top:4px">—</div><div class="stunit">TIMESTAMP</div></div>
+    </div>
+
+    <div class="card">
+      <div class="clabel">Log MQTT</div>
+      <div id="log">
+        <div class="le"><span class="lt">--:--:--</span><span class="lm muted">Tekan Connect untuk mulai menerima data.</span></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="tbl-toolbar">
+        <div class="clabel" style="margin-bottom:0">Riwayat Data Sensor</div>
+        <div class="tbl-actions">
+          <span class="sel-info" id="sel-info"></span>
+          <button class="tbtn tbtn-del" id="del-btn" onclick="deleteSelected()" disabled>Hapus Terpilih</button>
+          <button class="tbtn tbtn-csv" onclick="exportCSV()">Export CSV</button>
+          <button class="tbtn tbtn-clr" onclick="clearAll()">Hapus Semua</button>
+        </div>
+      </div>
+      <div class="tbl-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th><input type="checkbox" id="chk-all" onchange="toggleAll(this)"></th>
+              <th>#</th><th>Waktu</th><th>Suhu (°C)</th><th>Hum (%)</th><th>Cahaya</th><th>LED</th>
+            </tr>
+          </thead>
+          <tbody id="tbl-body">
+            <tr><td colspan="7" class="no-data">Belum ada data diterima.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <button id="btn" onclick="toggle()"><span id="btn-text">HUBUNGKAN KE MQTT</span></button>
+  </div>
+</div>
+
+<script>
+function goToDashboard() {
+  const login = document.getElementById('view-login');
+  const dash  = document.getElementById('view-dashboard');
+  login.classList.add('fade-out');
+  setTimeout(() => {
+    login.classList.add('hidden'); login.classList.remove('fade-out');
+    dash.classList.remove('hidden'); dash.classList.add('fade-in');
+    window.scrollTo(0, 0);
+  }, 320);
+}
+function goToLogin() {
+  const login = document.getElementById('view-login');
+  const dash  = document.getElementById('view-dashboard');
+  dash.classList.add('hidden'); dash.classList.remove('fade-in');
+  login.classList.remove('hidden'); window.scrollTo(0, 0);
+}
+
+const BROKER   = 'b338e112c7b54236bc6ebddb85504b3b.s1.eu.hivemq.cloud';
+const PORT     = 8884;
+const USERNAME = 'nailawinanda';
+const PASSWORD = 'Naila_ukk1';
+const TOPIC    = 'smk/iot/sensor';
+const TBL_INT  = 2000;
+const MAX_ROWS = 50;
+
+let cl = null, conn = false, lastStatus = '', manualDisc = false;
+let mc = parseInt(localStorage.getItem('msg_count')) || 0;
+let st = null, uptimer = null;
+let history = [], nextId = 1, lastData = null, lastTblTime = 0;
+
+function saveHistory() {
+  try { localStorage.setItem('iot_hist', JSON.stringify({ rows: history, nextId })); } catch(e) {}
+}
+function loadHistory() {
+  try {
+    const raw = localStorage.getItem('iot_hist');
+    if (!raw) return;
+    const obj = JSON.parse(raw);
+    history = obj.rows || []; nextId = obj.nextId || history.length + 1;
+    rebuildTable();
+    const lu = localStorage.getItem('last_update');
+    if (lu) g('lu').textContent = lu;
+    updateSelInfo();
+    const last = localStorage.getItem('last_sensor');
+    if (last) { const d = JSON.parse(last); if (d.suhu) updSensor(d.suhu, d.hum); if (d.cahaya) updLDR(d.cahaya); }
+  } catch(e) {}
+}
+
+const g = id => document.getElementById(id);
+
+function rebuildTable() {
+  const tb = g('tbl-body');
+  tb.innerHTML = history.length ? '' : '<tr><td colspan="7" class="no-data">Belum ada data diterima.</td></tr>';
+  history.forEach(r => tb.appendChild(makeRow(r)));
+  g('chk-all').checked = false; g('del-btn').disabled = true;
+}
+function makeRow(r) {
+  const tr = document.createElement('tr');
+  tr.dataset.id = r.id;
+  tr.innerHTML = `
+    <td><input type="checkbox" class="row-cb" data-id="${r.id}" onchange="onRowCheck()"></td>
+    <td>${r.id}</td><td>${r.ts}</td>
+    <td class="suhu-cell">${r.suhu}</td><td class="hum-cell">${r.hum}</td>
+    <td>${r.cahaya==='TERANG'?'<span class="bt">TERANG</span>':'<span class="bg">GELAP</span>'}</td>
+    <td>${r.led}</td>`;
+  tr.onclick = e => { if(e.target.type==='checkbox') return; const cb=tr.querySelector('.row-cb'); cb.checked=!cb.checked; onRowCheck(); };
+  return tr;
+}
+function addTableRow(now, suhu, hum, cahaya, ledRaw) {
+  const names = ['LED1','LED2','LED3','LED4']; let aktif = [];
+  if (typeof ledRaw==='string' && /^[01]{4}$/.test(ledRaw)) ledRaw.split('').forEach((v,i) => { if(v==='1') aktif.push(names[i]); });
+  else if (Array.isArray(ledRaw)) ledRaw.forEach(n => { if(n>=1&&n<=4) aktif.push(names[n-1]); });
+  const row = { id: nextId++, ts: now.toLocaleTimeString('id-ID',{hour12:false}),
+    suhu: suhu!=null?suhu.toFixed(1):'-', hum: hum!=null?hum.toFixed(1):'-', cahaya, led: aktif.length?aktif.join(', '):'-' };
+  history.unshift(row); if(history.length>MAX_ROWS) history.length=MAX_ROWS;
+  const tb = g('tbl-body'); const noRow = tb.querySelector('.no-data'); if(noRow) noRow.parentElement.remove();
+  tb.insertBefore(makeRow(row), tb.firstChild);
+  while(tb.children.length>MAX_ROWS) tb.removeChild(tb.lastChild);
+  updateSelInfo(); saveHistory();
+}
+function onRowCheck() {
+  const cbs = [...document.querySelectorAll('.row-cb')], checked = cbs.filter(c=>c.checked);
+  g('chk-all').checked = checked.length===cbs.length && cbs.length>0;
+  g('del-btn').disabled = checked.length===0;
+  document.querySelectorAll('#tbl-body tr[data-id]').forEach(tr => tr.classList.toggle('selected', !!tr.querySelector('.row-cb')?.checked));
+  updateSelInfo();
+}
+function toggleAll(master) { document.querySelectorAll('.row-cb').forEach(cb => cb.checked=master.checked); onRowCheck(); }
+function updateSelInfo() {
+  const n = [...document.querySelectorAll('.row-cb:checked')].length;
+  g('sel-info').textContent = history.length ? (n?`${n} baris dipilih`:`${history.length} baris`) : '';
+}
+function deleteSelected() {
+  const ids = new Set([...document.querySelectorAll('.row-cb:checked')].map(c=>+c.dataset.id));
+  if (!ids.size) return;
+  history = history.filter(r=>!ids.has(r.id)); mc = Math.max(0, mc-ids.size);
+  localStorage.setItem('msg_count', mc); g('mc').textContent = mc;
+  saveHistory(); rebuildTable(); updateSelInfo();
+  g('chk-all').checked = false; g('del-btn').disabled = true;
+}
+function clearAll() {
+  if (!history.length || !confirm('Hapus semua riwayat data?')) return;
+  history = []; nextId = 1; saveHistory(); rebuildTable(); updateSelInfo();
+}
+function exportCSV() {
+  if (!history.length) { alert('Tidak ada data.'); return; }
+  const rows = [['#','Waktu','Suhu (°C)','Hum (%)','Cahaya','LED'], ...history.map(r=>[r.id,r.ts,r.suhu,r.hum,r.cahaya,r.led])];
+  const a = document.createElement('a');
+  a.href = 'data:text/csv;charset=utf-8,' + encodeURI(rows.map(r=>r.join(',')).join('\n'));
+  a.download = `iot-${new Date().toISOString().slice(0,16).replace(/[:T]/g,'-')}.csv`; a.click();
+}
+
+function toggle() { conn ? doDisc() : doConn(); }
+function doConn() {
+  manualDisc = false; setBadge('connecting','CONNECTING...'); g('btn').disabled = true;
+  cl = new Paho.Client(BROKER, PORT, '/mqtt', 'Web-'+Math.floor(Math.random()*9000+1000));
+  cl.onConnectionLost = onLost; cl.onMessageArrived = onMsg;
+  cl.connect({ userName: USERNAME, password: PASSWORD, useSSL: true, onSuccess: onConn, onFailure: onFail });
+}
+function doDisc() {
+  if (!cl || !conn) return;
+  manualDisc = true; cl.disconnect();
+  g('btn-text').textContent = 'HUBUNGKAN KE MQTT';
+  g('btn').classList.remove('disc'); g('btn').disabled = false;
+  setBadge('','DISCONNECTED');
+}
+function onConn() {
+  conn = true; setBadge('connected','CONNECTED');
+  g('btn').disabled = false; g('btn').classList.add('disc');
+  g('btn-text').textContent = 'PUTUSKAN KONEKSI';
+  cl.subscribe(TOPIC);
+  addLog('SYS','Connected: '+BROKER); addLog('SYS','Topic: '+TOPIC);
+  st = Date.now(); uptimer = setInterval(uptime, 1000);
+}
+function onFail(e) { setBadge('error','GAGAL'); addLog('SYS','Error: '+e.errorMessage); g('btn').disabled = false; }
+function onLost() {
+  conn = false; setBadge('','DISCONNECTED'); g('btn').disabled = false;
+  if (uptimer) clearInterval(uptimer);
+  setSystemState('off');
+  g('btn-text').textContent = 'HUBUNGKAN KE MQTT'; g('btn').classList.remove('disc');
+  if (!manualDisc) setTimeout(doConn, 3000);
+  manualDisc = false;
+}
+function onMsg(m) {
+  mc++; localStorage.setItem('msg_count', mc); g('mc').textContent = mc;
+  const now = new Date(), timeStr = now.toLocaleTimeString('id-ID',{hour12:false});
+  g('lu').textContent = timeStr; localStorage.setItem('last_update', timeStr);
+  try {
+    const d = JSON.parse(m.payloadString.trim());
+    const mode   = (d.mode||'auto').toLowerCase();
+    const suhu   = d.suhu!=null       ? parseFloat(d.suhu)       : null;
+    const hum    = d.kelembapan!=null ? parseFloat(d.kelembapan) : null;
+    const cahaya = (d.cahaya||'').toUpperCase();
+    lastData = { suhu, hum, cahaya }; localStorage.setItem('last_sensor', JSON.stringify(lastData));
+    updModeBadge(mode, suhu);
+    if (suhu!=null && hum!=null) updSensor(suhu, hum);
+    if (cahaya) updLDR(cahaya);
+    if (mode==='manual') {
+      const led = parseLed(d.led);
+      addLog('MODE','MANUAL'); addLog('LED',`L1:${+led[0]} L2:${+led[1]} L3:${+led[2]} L4:${+led[3]}`);
+      updLEDs(led,'manual'); setSystemState('manual');
+    } else {
+      if (suhu==null||hum==null) { addLog('ERR','Data tidak lengkap'); return; }
+      addLog('SUHU',suhu.toFixed(1)+' °C'); addLog('HUM',hum.toFixed(1)+' %'); addLog('LDR',cahaya||'—');
+      setSystemState('auto',suhu); updLEDs(null,'auto',suhu); cekAlert(suhu);
+    }
+    if (Date.now()-lastTblTime>=TBL_INT) { addTableRow(now,suhu,hum,cahaya,d.led); lastTblTime=Date.now(); }
+  } catch(e) { addLog('ERR','JSON Error: '+e.message); }
+}
+function parseLed(led) {
+  const s=[false,false,false,false]; if(led==null) return s;
+  if(Array.isArray(led)) led.forEach(n=>{if(n>=1&&n<=4)s[n-1]=true;});
+  else if(typeof led==='string'&&/^[01]{4}$/.test(led)) led.split('').forEach((v,i)=>s[i]=v==='1');
+  else if(typeof led==='number') for(let i=0;i<4;i++) s[i]=!!(led&(1<<i));
+  return s;
+}
+function updSensor(suhu, hum) {
+  g('sv').textContent=suhu.toFixed(1); g('hv').textContent=hum.toFixed(1);
+  g('sb').style.width=Math.min(100,(suhu/50)*100)+'%';
+  g('hb').style.width=Math.min(100,hum)+'%';
+}
+function updLDR(v) {
+  const t=v==='TERANG';
+  g('lico').textContent=t?'☀️':'🌙';
+  g('lbox').className='ldr-box '+(t?'terang':'gelap');
+  g('lpill').className='ldr-pill '+(t?'terang':'gelap');
+  g('lpill').textContent=t?'TERANG':'GELAP';
+}
+function updModeBadge(mode, suhu) {
+  const mb=g('mode-badge'); mb.className=mode==='manual'?'manual':'auto'; mb.id='mode-badge';
+  g('mode-text').textContent=mode==='manual'?'MODE: MANUAL':'MODE: AUTO';
+  g('mode-hint').textContent=mode==='manual'?'LED dikontrol via tombol fisik':(suhu!=null?'LED dari suhu '+suhu.toFixed(1)+'°C':'LED dari suhu sensor');
+}
+function setSystemState(state, suhu) {
+  const sv=g('sval'), ring=g('sring');
+  if (state==='auto') {
+    sv.textContent='AKTIF'; sv.className='on'; ring.className='status-ring on';
+    const s=suhu<=25?'NORMAL':suhu<=30?'SEDANG':'PANAS';
+    g('snote').textContent='STATUS: '+s+' | '+suhu.toFixed(1)+'°C';
+  } else if (state==='manual') {
+    sv.textContent='MANUAL'; sv.className='on'; ring.className='status-ring on';
+    g('snote').textContent='Kontrol LED via tombol fisik';
+  } else {
+    sv.textContent='STANDBY'; sv.className=''; ring.className='status-ring';
+    g('snote').textContent='Menunggu data dari ESP32...';
+    const mb=g('mode-badge'); mb.className=''; mb.id='mode-badge';
+    g('mode-text').textContent='MODE: —'; g('mode-hint').textContent='Menunggu data...';
+  }
+}
+function updLEDs(state, mode, suhu) {
+  const colors=['green','yellow','red','green'];
+  [1,2,3,4].forEach(i=>{ g('l'+i).className='lorb'; g('ls'+i).textContent='Padam'; g('ls'+i).className='lstate'; });
+  if (mode==='manual') {
+    [1,2,3,4].forEach((_,i)=>{
+      g('lb'+(i+1)).textContent='BTN '+(i+1);
+      if(state[i]){ g('l'+(i+1)).className='lorb '+colors[i]; g('ls'+(i+1)).textContent='Menyala'; g('ls'+(i+1)).className='lstate on'; }
+    });
+  } else {
+    ['lb1','lb2','lb3','lb4'].forEach((id,i)=>g(id).textContent=['20–25°C','26–30°C','≥30°C','INDIKATOR'][i]);
+    const idx=suhu>=20&&suhu<=25?0:suhu>25&&suhu<=30?1:suhu>30?2:-1;
+    if(idx>=0){ g('l'+(idx+1)).className='lorb '+colors[idx]; g('ls'+(idx+1)).textContent='Menyala'; g('ls'+(idx+1)).className='lstate on'; }
+    g('l4').className='lorb green'; g('ls4').textContent='Aktif'; g('ls4').className='lstate on';
+  }
+}
+function cekAlert(suhu) {
+  const s=suhu<=25?'NORMAL':suhu<=30?'SEDANG':'PANAS';
+  if(s!==lastStatus){
+    const map={NORMAL:['● Suhu Normal (20–25°C)','green'],SEDANG:['● Suhu Sedang (26–30°C)','yellow'],PANAS:['● Suhu Panas (>30°C)','red']};
+    showAlert(...map[s]);
+  }
+  lastStatus=s;
+}
+function setBadge(cls, txt) { g('badge').className='badge '+cls; g('btext').textContent=txt; }
+function addLog(type, msg) {
+  const el=g('log'), t=new Date().toLocaleTimeString('id-ID',{hour12:false});
+  const d=document.createElement('div'); d.className='le';
+  const cls=(msg.includes('TERANG')||msg.includes('AKTIF'))?'on-txt':(msg.includes('GELAP')||msg.includes('STANDBY'))?'muted':'';
+  d.innerHTML=`<span class="lt">${t}</span> <span class="lk">[${type}]</span> <span class="lm ${cls}">${msg}</span>`;
+  el.appendChild(d); el.scrollTop=el.scrollHeight;
+  while(el.children.length>120) el.removeChild(el.firstChild);
+}
+function uptime() {
+  if (!st) return;
+  const s=Math.floor((Date.now()-st)/1000);
+  g('up').textContent=String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');
+}
+function showAlert(text, type) {
+  const div=document.createElement('div');
+  div.className='alert-box alert-'+type; div.innerText=text;
+  document.body.appendChild(div); setTimeout(()=>div.remove(),3200);
+}
+window.addEventListener('load', loadHistory);
+</script>
+</body>
+</html>
